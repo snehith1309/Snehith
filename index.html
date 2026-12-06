@@ -223,6 +223,57 @@
             }
         }
 
+        /* Available Stock model summary: compact, readable layout on phones. */
+        @media screen and (max-width: 767px) {
+            #stockSummaryView > header {
+                padding: 12px 14px !important;
+                min-width: 0;
+            }
+            #stockSummaryView > header h2 {
+                font-size: 16px !important;
+                line-height: 1.25;
+            }
+            #stockSummaryView > main {
+                padding: 12px !important;
+                gap: 12px !important;
+            }
+            #stockSummaryView > main > section:first-child {
+                gap: 10px !important;
+            }
+            #stockSummaryView > main > section:first-child > div {
+                padding: 14px !important;
+                gap: 12px !important;
+                min-width: 0;
+            }
+            #stockSummaryView > main > section:first-child .h-12.w-12 {
+                width: 40px !important;
+                height: 40px !important;
+                flex: 0 0 40px;
+            }
+            #stockSummaryView > main > section:last-child > div:first-child {
+                padding: 14px !important;
+                align-items: flex-start;
+                flex-wrap: wrap;
+            }
+            #stockSummaryView table {
+                table-layout: fixed;
+                width: 100%;
+            }
+            #stockSummaryView th,
+            #stockSummaryView td {
+                padding: 12px 14px !important;
+                overflow-wrap: anywhere;
+            }
+            #stockSummaryView th:first-child,
+            #stockSummaryView td:first-child {
+                width: 70%;
+            }
+            #stockSummaryView th:last-child,
+            #stockSummaryView td:last-child {
+                width: 30%;
+            }
+        }
+
         /* Mobile-only layout and consistent sizing for Inventory Records & Reports.
            Desktop and laptop layouts remain unchanged. */
         @media screen and (max-width: 767px) {
@@ -461,16 +512,29 @@
                     <p class="text-sm text-slate-400">Select an operational module below to manage fleet inventories, sales, and analytics.</p>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <!-- Banner 1: Available Stock -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                    <!-- Banner 1: Vehicle Entry -->
                     <div onclick="switchModule('available')" class="theme-card group relative bg-gradient-to-b from-slate-800 to-slate-800/60 border border-slate-700 hover:border-indigo-500 rounded-2xl p-6 shadow-xl cursor-pointer transition transform hover:-translate-y-1 hover:shadow-2xl">
                         <div class="absolute top-4 right-4 w-12 h-12 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition">
                             <i class="fa-solid fa-boxes-stacked text-xl"></i>
                         </div>
-                        <h3 class="theme-text-main text-lg font-bold text-white mb-2 pt-1">View Available Stock</h3>
+                        <h3 class="theme-text-main text-lg font-bold text-white mb-2 pt-1">Vehicle Entry</h3>
                         <p class="text-xs text-slate-400 mb-6 leading-relaxed">Manage current inventory, add new vehicle entries, filter specifications, and mark vehicles as sold.</p>
                         <div class="flex items-center justify-between text-xs font-semibold text-indigo-400 group-hover:text-indigo-300">
                             <span id="availableStockCountBadge">0 Items Available</span>
+                            <i class="fa-solid fa-arrow-right transition transform group-hover:translate-x-1"></i>
+                        </div>
+                    </div>
+
+                    <!-- Banner: Available Stock Model Summary -->
+                    <div onclick="switchModule('stockSummary')" class="theme-card group relative bg-gradient-to-b from-slate-800 to-slate-800/60 border border-slate-700 hover:border-cyan-500 rounded-2xl p-6 shadow-xl cursor-pointer transition transform hover:-translate-y-1 hover:shadow-2xl">
+                        <div class="absolute top-4 right-4 w-12 h-12 rounded-xl bg-cyan-600/20 text-cyan-400 flex items-center justify-center group-hover:bg-cyan-600 group-hover:text-white transition">
+                            <i class="fa-solid fa-chart-bar text-xl"></i>
+                        </div>
+                        <h3 class="theme-text-main text-lg font-bold text-white mb-2 pt-1">Available Stock</h3>
+                        <p class="text-xs text-slate-400 mb-6 leading-relaxed">View available vehicle models and the number of vehicles in stock for each model.</p>
+                        <div class="flex items-center justify-between text-xs font-semibold text-cyan-400 group-hover:text-cyan-300">
+                            <span id="modelStockCountBadge">0 Models</span>
                             <i class="fa-solid fa-arrow-right transition transform group-hover:translate-x-1"></i>
                         </div>
                     </div>
@@ -606,6 +670,63 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        <!-- ================= AVAILABLE STOCK MODEL SUMMARY VIEW ================= -->
+        <div id="stockSummaryView" class="hidden flex-1 flex flex-col">
+            <header class="theme-header bg-slate-800/80 backdrop-blur-md border-b border-slate-700 sticky top-0 z-30 px-5 md:px-6 py-4 flex items-center">
+                <div class="flex items-center space-x-3">
+                    <button onclick="returnHome()" aria-label="Back to dashboard" class="theme-btn-sec p-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 transition shadow-sm">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <div>
+                        <h2 class="theme-text-main font-bold text-lg md:text-xl text-white">Available Stock</h2>
+                        <p class="theme-text-sub text-xs md:text-sm mt-0.5">Inventory grouped by vehicle model</p>
+                    </div>
+                </div>
+            </header>
+            <main class="flex-1 w-full max-w-6xl mx-auto p-4 md:p-7 space-y-5">
+                <section class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="theme-card rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5 shadow-lg flex items-center gap-4">
+                        <div class="h-12 w-12 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-warehouse"></i>
+                        </div>
+                        <div>
+                            <p class="theme-text-sub text-xs font-semibold uppercase tracking-wider">Total available vehicles</p>
+                            <p id="modelStockSummaryTotal" class="theme-text-main text-2xl font-bold mt-1">0</p>
+                        </div>
+                    </div>
+                    <div class="theme-card rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5 shadow-lg flex items-center gap-4">
+                        <div class="h-12 w-12 rounded-xl bg-violet-500/15 text-violet-400 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-list"></i>
+                        </div>
+                        <div>
+                            <p class="theme-text-sub text-xs font-semibold uppercase tracking-wider">Vehicle models</p>
+                            <p id="modelStockSummaryModelCount" class="theme-text-main text-2xl font-bold mt-1">0</p>
+                        </div>
+                    </div>
+                </section>
+                <section class="theme-card rounded-2xl border border-slate-700/70 bg-slate-800/80 shadow-xl overflow-hidden">
+                    <div class="px-5 py-4 md:px-6 border-b border-slate-700/70 flex items-center justify-between gap-3">
+                        <div>
+                            <h3 class="theme-text-main font-semibold">Model-wise stock</h3>
+                            <p class="theme-text-sub text-xs mt-1">Current count of unsold vehicles for each model</p>
+                        </div>
+                        <span class="text-xs font-medium px-3 py-1.5 rounded-full bg-slate-700/70 text-slate-300">Live summary</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead class="bg-slate-900/50 text-slate-400 uppercase text-xs tracking-wide">
+                                <tr>
+                                    <th class="px-5 md:px-6 py-3.5 font-semibold">Vehicle model</th>
+                                    <th class="px-5 md:px-6 py-3.5 text-right font-semibold">Available count</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modelStockSummaryBody" class="divide-y divide-slate-700/60"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </main>
         </div>
 
         <!-- ================= SOLD STOCK VIEW ================= -->
@@ -2289,6 +2410,7 @@
             document.getElementById('homeView').classList.add('hidden');
             document.getElementById('availableStockView').classList.add('hidden');
             document.getElementById('soldStockView').classList.add('hidden');
+            document.getElementById('stockSummaryView').classList.add('hidden');
             document.getElementById('recordsView').classList.add('hidden');
             document.getElementById('loginForm').reset();
             document.getElementById('authView').classList.remove('hidden');
@@ -2298,11 +2420,15 @@
             document.getElementById('homeView').classList.add('hidden');
             document.getElementById('availableStockView').classList.add('hidden');
             document.getElementById('soldStockView').classList.add('hidden');
+            document.getElementById('stockSummaryView').classList.add('hidden');
             document.getElementById('recordsView').classList.add('hidden');
 
             if (moduleName === 'available') {
                 document.getElementById('availableStockView').classList.remove('hidden');
                 renderAvailableStock();
+            } else if (moduleName === 'stockSummary') {
+                document.getElementById('stockSummaryView').classList.remove('hidden');
+                renderModelStockSummary();
             } else if (moduleName === 'sold') {
                 document.getElementById('soldStockView').classList.remove('hidden');
                 renderSoldStock();
@@ -2316,10 +2442,27 @@
         function returnHome() {
             document.getElementById('availableStockView').classList.add('hidden');
             document.getElementById('soldStockView').classList.add('hidden');
+            document.getElementById('stockSummaryView').classList.add('hidden');
             document.getElementById('recordsView').classList.add('hidden');
             document.getElementById('homeView').classList.remove('hidden');
             updateDashboardBadges();
             applyTheme(state.theme);
+        }
+
+        function renderModelStockSummary() {
+            const counts = new Map();
+            (state.modelsList || []).forEach(model => counts.set(model, 0));
+            state.inventory.filter(item => !item.isSold).forEach(item => {
+                const model = item.model || 'Unspecified Model';
+                counts.set(model, (counts.get(model) || 0) + 1);
+            });
+            const rows = Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+            const body = document.getElementById('modelStockSummaryBody');
+            body.innerHTML = rows.length
+                ? rows.map(([model, count], index) => `<tr class="transition-colors hover:bg-slate-700/25 ${index % 2 ? 'bg-slate-900/15' : ''}"><td class="px-5 md:px-6 py-4 theme-text-main font-medium">${escapeHtml(model)}</td><td class="px-5 md:px-6 py-4 text-right"><span class="inline-flex min-w-10 justify-center items-center rounded-lg px-3 py-1.5 text-sm font-bold ${count > 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">${count}</span></td></tr>`).join('')
+                : '<tr><td colspan="2" class="px-5 py-12 text-center theme-text-sub"><i class="fa-solid fa-box-open text-2xl mb-3 block opacity-60"></i>No vehicle models found.</td></tr>';
+            document.getElementById('modelStockSummaryTotal').innerText = state.inventory.filter(item => !item.isSold).length;
+            document.getElementById('modelStockSummaryModelCount').innerText = rows.length;
         }
 
         function updateDashboardBadges() {
@@ -2327,6 +2470,7 @@
             const soldCount = state.inventory.filter(i => i.isSold).length;
             document.getElementById('availableStockCountBadge').innerText = `${availCount} Items Available`;
             document.getElementById('soldStockCountBadge').innerText = `${soldCount} Items Sold`;
+            document.getElementById('modelStockCountBadge').innerText = `${new Set(state.modelsList || []).size} Models`;
         }
 
         function formatDateForComparison(dateString) {
