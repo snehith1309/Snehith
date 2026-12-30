@@ -22,6 +22,8 @@
 <link rel="apple-touch-icon" href="./icons/hero-192.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
@@ -266,11 +268,15 @@
             }
             #stockSummaryView th:first-child,
             #stockSummaryView td:first-child {
-                width: 70%;
+                width: 40%;
+            }
+            #stockSummaryView th:nth-child(2),
+            #stockSummaryView td:nth-child(2) {
+                width: 40%;
             }
             #stockSummaryView th:last-child,
             #stockSummaryView td:last-child {
-                width: 30%;
+                width: 20%;
             }
         }
 
@@ -674,7 +680,7 @@
 
         <!-- ================= AVAILABLE STOCK MODEL SUMMARY VIEW ================= -->
         <div id="stockSummaryView" class="hidden flex-1 flex flex-col">
-            <header class="theme-header bg-slate-800/80 backdrop-blur-md border-b border-slate-700 sticky top-0 z-30 px-5 md:px-6 py-4 flex items-center">
+            <header class="theme-header bg-slate-800/80 backdrop-blur-md border-b border-slate-700 sticky top-0 z-30 px-5 md:px-6 py-4 flex items-center justify-between gap-3">
                 <div class="flex items-center space-x-3">
                     <button onclick="returnHome()" aria-label="Back to dashboard" class="theme-btn-sec p-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 transition shadow-sm">
                         <i class="fa-solid fa-arrow-left"></i>
@@ -684,6 +690,10 @@
                         <p class="theme-text-sub text-xs md:text-sm mt-0.5">Inventory grouped by vehicle model</p>
                     </div>
                 </div>
+                <button onclick="exportModelStockSummaryPDF()" class="px-4 py-2 bg-indigo-600/25 hover:bg-indigo-600 text-indigo-400 hover:text-white border border-indigo-500/30 rounded-xl text-xs font-semibold transition flex items-center space-x-2 shrink-0" title="Download Available Stock Summary as PDF">
+                    <i class="fa-solid fa-file-pdf"></i>
+                    <span>Export</span>
+                </button>
             </header>
             <main class="flex-1 w-full max-w-6xl mx-auto p-4 md:p-7 space-y-5">
                 <section class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -719,6 +729,7 @@
                             <thead class="bg-slate-900/50 text-slate-400 uppercase text-xs tracking-wide">
                                 <tr>
                                     <th class="px-5 md:px-6 py-3.5 font-semibold">Vehicle model</th>
+                                    <th class="px-5 md:px-6 py-3.5 font-semibold">Colour-wise count</th>
                                     <th class="px-5 md:px-6 py-3.5 text-right font-semibold">Available count</th>
                                 </tr>
                             </thead>
@@ -2451,18 +2462,242 @@
 
         function renderModelStockSummary() {
             const counts = new Map();
-            (state.modelsList || []).forEach(model => counts.set(model, 0));
+            const colourCounts = new Map();
+            (state.modelsList || []).forEach(model => {
+                counts.set(model, 0);
+                colourCounts.set(model, new Map());
+            });
             state.inventory.filter(item => !item.isSold).forEach(item => {
                 const model = item.model || 'Unspecified Model';
+                const colour = item.colour || 'Unspecified';
                 counts.set(model, (counts.get(model) || 0) + 1);
+                if (!colourCounts.has(model)) colourCounts.set(model, new Map());
+                const modelColours = colourCounts.get(model);
+                modelColours.set(colour, (modelColours.get(colour) || 0) + 1);
             });
             const rows = Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
             const body = document.getElementById('modelStockSummaryBody');
             body.innerHTML = rows.length
-                ? rows.map(([model, count], index) => `<tr class="transition-colors hover:bg-slate-700/25 ${index % 2 ? 'bg-slate-900/15' : ''}"><td class="px-5 md:px-6 py-4 theme-text-main font-medium">${escapeHtml(model)}</td><td class="px-5 md:px-6 py-4 text-right"><span class="inline-flex min-w-10 justify-center items-center rounded-lg px-3 py-1.5 text-sm font-bold ${count > 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">${count}</span></td></tr>`).join('')
-                : '<tr><td colspan="2" class="px-5 py-12 text-center theme-text-sub"><i class="fa-solid fa-box-open text-2xl mb-3 block opacity-60"></i>No vehicle models found.</td></tr>';
+                ? rows.map(([model, count], index) => {
+                    const modelColours = Array.from((colourCounts.get(model) || new Map()).entries())
+                        .sort((a, b) => a[0].localeCompare(b[0]));
+                    const colourBadges = modelColours.length
+                        ? modelColours.map(([colour, cCount]) =>
+                            `<span class="inline-flex items-center gap-1.5 rounded-md bg-slate-700/60 px-2.5 py-1 text-xs font-medium text-slate-200 border border-slate-600/50">${escapeHtml(colour)}: <span class="font-bold text-cyan-400">${cCount}</span></span>`
+                        ).join('')
+                        : '<span class="text-xs text-slate-500">—</span>';
+                    return `<tr class="transition-colors hover:bg-slate-700/25 ${index % 2 ? 'bg-slate-900/15' : ''}"><td class="px-5 md:px-6 py-4 theme-text-main font-medium">${escapeHtml(model)}</td><td class="px-5 md:px-6 py-4"><div class="flex flex-wrap gap-1.5">${colourBadges}</div></td><td class="px-5 md:px-6 py-4 text-right"><span class="inline-flex min-w-10 justify-center items-center rounded-lg px-3 py-1.5 text-sm font-bold ${count > 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">${count}</span></td></tr>`;
+                }).join('')
+                : '<tr><td colspan="3" class="px-5 py-12 text-center theme-text-sub"><i class="fa-solid fa-box-open text-2xl mb-3 block opacity-60"></i>No vehicle models found.</td></tr>';
             document.getElementById('modelStockSummaryTotal').innerText = state.inventory.filter(item => !item.isSold).length;
             document.getElementById('modelStockSummaryModelCount').innerText = rows.length;
+        }
+
+        function exportModelStockSummaryPDF() {
+            const counts = new Map();
+            const colourCounts = new Map();
+            (state.modelsList || []).forEach(model => {
+                counts.set(model, 0);
+                colourCounts.set(model, new Map());
+            });
+            const availableItems = state.inventory.filter(item => !item.isSold);
+            availableItems.forEach(item => {
+                const model = item.model || 'Unspecified Model';
+                const colour = String(item.colour || 'Unspecified').trim().toUpperCase();
+                counts.set(model, (counts.get(model) || 0) + 1);
+                if (!colourCounts.has(model)) colourCounts.set(model, new Map());
+                const modelColours = colourCounts.get(model);
+                modelColours.set(colour, (modelColours.get(colour) || 0) + 1);
+            });
+            const rows = Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                showNotification('Export Unavailable', 'PDF library failed to load. Please check your internet connection and refresh the page.', 'error');
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const pageHeight = doc.internal.pageSize.getHeight();
+            const generatedAt = new Date().toLocaleString('en-IN');
+
+            // Header banner (pure monochrome black for crisp B&W laser printing)
+            doc.setFillColor(0, 0, 0);
+            doc.roundedRect(12, 12, pageWidth - 24, 19, 2.2, 2.2, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(13.5);
+            doc.setFont('helvetica', 'bold');
+            doc.text('VISWASAI HERO - AVAILABLE STOCK SUMMARY', pageWidth / 2, 20.5, { align: 'center' });
+            doc.setFontSize(7.5);
+            doc.setFont('helvetica', 'normal');
+            doc.text('INVENTORY MANAGEMENT SYSTEM', pageWidth / 2, 26, { align: 'center' });
+
+            // Meta info bar (white background, thin black hairline border)
+            doc.setFillColor(255, 255, 255);
+            doc.setDrawColor(0, 0, 0);
+            doc.setLineWidth(0.25);
+            doc.roundedRect(12, 34, pageWidth - 24, 11, 1.5, 1.5, 'FD');
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(8);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Total Available Vehicles: ${availableItems.length}   |   Vehicle Models: ${rows.length}   |   Generated On: ${generatedAt}`, 15.5, 40.7);
+            doc.text('Report Type: Live Stock Summary', pageWidth - 15.5, 40.7, { align: 'right' });
+
+            // Precompute sorted colour entries per model for monochrome tag rendering
+            const rowColourEntries = new Map();
+            const tableBody = rows.length
+                ? rows.map(([model, count]) => {
+                    const modelColours = Array.from((colourCounts.get(model) || new Map()).entries())
+                        .sort((a, b) => a[0].localeCompare(b[0]));
+                    rowColourEntries.set(model, modelColours);
+                    return [model, '', String(count)];
+                })
+                : [['No vehicle models found.', '—', '0']];
+
+            const usableWidth = pageWidth - 24; // 186mm on A4
+            const modelColWidth = 58;
+            const countColWidth = 28;
+            const colourColWidth = usableWidth - modelColWidth - countColWidth; // 100mm
+
+            // Monochrome tag layout constants (mm)
+            const padX = 3;
+            const padY = 2.8;
+            const tagGapX = 2.2;
+            const tagGapY = 2.0;
+            const tagHeight = 5.4;
+            const maxLineWidth = colourColWidth - padX * 2;
+
+            // Measure each token width dynamically using courier monospace font
+            const layoutTags = (entries) => {
+                doc.setFont('courier', 'bold');
+                doc.setFontSize(7.2);
+                const placed = [];
+                let curX = 0;
+                let curRow = 0;
+                entries.forEach(([colour, cCount]) => {
+                    const label = `${colour}: ${cCount}`;
+                    const textW = doc.getTextWidth(label);
+                    const tagW = Math.min(maxLineWidth, textW + 4.0);
+                    if (curX > 0 && curX + tagW > maxLineWidth) {
+                        curX = 0;
+                        curRow += 1;
+                    }
+                    placed.push({ label, x: curX, row: curRow, w: tagW });
+                    curX += tagW + tagGapX;
+                });
+                return { placed, numRows: curRow + 1 };
+            };
+
+            doc.autoTable({
+                startY: 48,
+                head: [['VEHICLE MODEL', 'COLOUR-WISE COUNT', 'AVAILABLE COUNT']],
+                body: tableBody,
+                foot: [['Total', `${availableItems.length} units across ${rows.length} models`, String(availableItems.length)]],
+                theme: 'grid',
+                margin: { left: 12, right: 12, bottom: 18 },
+                rowPageBreak: 'avoid',
+                styles: {
+                    font: 'helvetica',
+                    fontSize: 8.2,
+                    cellPadding: { top: 3, right: 3.5, bottom: 3, left: 3.5 },
+                    valign: 'middle',
+                    textColor: [0, 0, 0],
+                    lineColor: [0, 0, 0],
+                    lineWidth: 0.2,
+                    overflow: 'linebreak'
+                },
+                headStyles: {
+                    fillColor: [0, 0, 0],
+                    textColor: [255, 255, 255],
+                    fontStyle: 'bold',
+                    valign: 'middle',
+                    halign: 'left',
+                    fontSize: 7.8,
+                    cellPadding: { top: 3.8, right: 3.5, bottom: 3.8, left: 3.5 }
+                },
+                footStyles: {
+                    fillColor: [242, 242, 242],
+                    textColor: [0, 0, 0],
+                    fontStyle: 'bold',
+                    valign: 'middle',
+                    lineColor: [0, 0, 0],
+                    lineWidth: 0.25,
+                    cellPadding: { top: 3.2, right: 3.5, bottom: 3.2, left: 3.5 }
+                },
+                columnStyles: {
+                    0: { cellWidth: modelColWidth, fontStyle: 'bold', valign: 'middle' },
+                    1: { cellWidth: colourColWidth, fontStyle: 'normal', valign: 'middle' },
+                    2: { cellWidth: countColWidth, halign: 'center', valign: 'middle', fontStyle: 'bold' }
+                },
+                didParseCell: (data) => {
+                    if (data.section === 'head' && data.column.index === 2) {
+                        data.cell.styles.halign = 'center';
+                    }
+                    if (data.section === 'foot' && data.column.index === 2) {
+                        data.cell.styles.halign = 'center';
+                    }
+                    if (data.section === 'body' && data.column.index === 1) {
+                        const modelName = rows[data.row.index] ? rows[data.row.index][0] : '';
+                        const entries = rowColourEntries.get(modelName) || [];
+                        if (entries.length > 0) {
+                            const { numRows } = layoutTags(entries);
+                            const neededHeight = padY * 2 + numRows * tagHeight + Math.max(0, numRows - 1) * tagGapY;
+                            data.cell.styles.minCellHeight = Math.max(data.cell.styles.minCellHeight || 0, neededHeight);
+                        } else {
+                            data.cell.text = ['—'];
+                            data.cell.styles.halign = 'center';
+                        }
+                    }
+                },
+                didDrawCell: (data) => {
+                    if (data.section !== 'body' || data.column.index !== 1) return;
+                    const modelName = rows[data.row.index] ? rows[data.row.index][0] : '';
+                    const entries = rowColourEntries.get(modelName) || [];
+                    if (!entries.length) return;
+
+                    const { placed, numRows } = layoutTags(entries);
+                    const totalTagsHeight = numRows * tagHeight + Math.max(0, numRows - 1) * tagGapY;
+                    const startX = data.cell.x + padX;
+                    const startY = data.cell.y + Math.max(padY, (data.cell.height - totalTagsHeight) / 2);
+
+                    doc.setFont('courier', 'bold');
+                    doc.setFontSize(7.2);
+                    doc.setDrawColor(0, 0, 0);
+                    doc.setLineWidth(0.22);
+
+                    placed.forEach((tag) => {
+                        const x = startX + tag.x;
+                        const y = startY + tag.row * (tagHeight + tagGapY);
+
+                        // Crisp white/very light gray monochrome tag with thin black border
+                        doc.setFillColor(248, 248, 248);
+                        doc.roundedRect(x, y, tag.w, tagHeight, 0.9, 0.9, 'FD');
+
+                        // High-contrast pure black monospace text
+                        doc.setTextColor(0, 0, 0);
+                        doc.text(tag.label, x + tag.w / 2, y + 3.7, { align: 'center' });
+                    });
+                },
+                didDrawPage: (data) => {
+                    const pageCount = doc.internal.getNumberOfPages();
+                    doc.setDrawColor(0, 0, 0);
+                    doc.setLineWidth(0.2);
+                    doc.line(12, pageHeight - 13, pageWidth - 12, pageHeight - 13);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(7.5);
+                    doc.setTextColor(0, 0, 0);
+                    doc.text(
+                        `Page ${data.pageNumber} of ${pageCount}  •  Viswasai Hero Inventory  •  Gudur, Andhra Pradesh  •  Developed by Snehith Kumar Kurapati`,
+                        pageWidth / 2,
+                        pageHeight - 8.5,
+                        { align: 'center' }
+                    );
+                }
+            });
+
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            doc.save(`Available_Stock_Summary_${dateStamp}.pdf`);
         }
 
         function updateDashboardBadges() {
