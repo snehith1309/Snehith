@@ -482,6 +482,25 @@
             </div>
         </div>
 
+        <!-- ================= LOGIN DOWNLOAD DATA PROMPT ================= -->
+        <div id="downloadDataPrompt" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+            <div class="theme-card w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl text-center">
+                <div class="w-14 h-14 rounded-full bg-emerald-600/20 text-emerald-400 mx-auto mb-4 flex items-center justify-center text-2xl">
+                    <i class="fa-solid fa-download"></i>
+                </div>
+                <h2 class="theme-text-main text-xl font-bold text-white mb-2">Download Inventory Data</h2>
+                <p class="text-sm text-slate-400 mb-6">Would you like to download the current inventory data?</p>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button type="button" onclick="downloadDataFromLoginPrompt()" class="flex-1 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+                        <i class="fa-solid fa-download mr-2"></i>Download Data
+                    </button>
+                    <button type="button" onclick="closeDownloadDataPrompt()" class="flex-1 px-4 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-semibold transition">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+
         <!-- ================= HOME DASHBOARD VIEW ================= -->
         <div id="homeView" class="hidden flex-1 flex flex-col">
             <!-- Header -->
@@ -498,6 +517,10 @@
                 <div class="flex items-center space-x-3">
                     <button onclick="openSettingsModal()" class="theme-btn-sec p-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white transition shadow" title="Settings & Device Management">
                         <i class="fa-solid fa-gear text-lg"></i>
+                    </button>
+                    <button onclick="downloadDataExport()" class="px-4 py-2 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-600 hover:text-white text-xs font-semibold transition flex items-center space-x-2" title="Download Inventory Data">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Download Data</span>
                     </button>
                     <button onclick="handleLogout()" class="px-4 py-2 rounded-xl bg-rose-600/20 border border-rose-500/30 text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-semibold transition flex items-center space-x-2">
                         <i class="fa-solid fa-right-from-bracket"></i>
@@ -589,6 +612,7 @@
                         <i class="fa-solid fa-arrow-left"></i>
                     </button>
                     <h2 class="theme-text-main font-bold text-lg text-white">Available Stock Inventory</h2>
+                    <span id="availableStockVisibleCount" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-600/20 text-indigo-400 border border-indigo-500/30">0 Entries</span>
                 </div>
                 <!-- Action Buttons -->
                 <div id="availableStockActions" class="flex flex-wrap items-center justify-end gap-2">
@@ -748,6 +772,7 @@
                         <i class="fa-solid fa-arrow-left"></i>
                     </button>
                     <h2 class="theme-text-main font-bold text-lg text-white">Sold Stock Records</h2>
+                    <span id="soldStockVisibleCount" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-600/20 text-emerald-400 border border-emerald-500/30">0 Entries</span>
                 </div>
                 <div class="flex items-center space-x-2">
                     <button onclick="deleteSelectedSold()" id="deleteSelectedSoldBtn" class="hidden px-3 py-2 bg-rose-600/25 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30 rounded-xl text-xs font-semibold transition items-center space-x-1">
@@ -2068,6 +2093,12 @@
 
             // Refresh confirmation alert trigger
             window.addEventListener('beforeunload', (e) => {
+                // Automatically export the current report when a logged-in user refreshes or leaves.
+                // The guard prevents duplicate downloads if more than one unload event is raised.
+                if (state.currentUser && !state.autoDownloadTriggered) {
+                    state.autoDownloadTriggered = true;
+                    downloadDataExport();
+                }
                 e.preventDefault();
                 e.returnValue = "Are you sure to Resubmit";
                 return "Are you sure to Resubmit";
@@ -2411,19 +2442,34 @@
                 document.getElementById('authView').classList.add('hidden');
                 document.getElementById('homeView').classList.remove('hidden');
                 updateDashboardBadges();
+                state.autoDownloadTriggered = false;
+                document.getElementById('downloadDataPrompt').classList.remove('hidden');
             } else {
                 showNotification('Login Failed', 'Invalid username or password. Please retry.', 'error');
             }
         }
 
+        function closeDownloadDataPrompt() {
+            document.getElementById('downloadDataPrompt').classList.add('hidden');
+        }
+
+        function downloadDataFromLoginPrompt() {
+            const downloaded = downloadDataExport();
+            if (downloaded) closeDownloadDataPrompt();
+        }
+
         function handleLogout() {
+            state.autoDownloadTriggered = true;
+            downloadDataExport();
             state.currentUser = null;
+            closeDownloadDataPrompt();
             document.getElementById('homeView').classList.add('hidden');
             document.getElementById('availableStockView').classList.add('hidden');
             document.getElementById('soldStockView').classList.add('hidden');
             document.getElementById('stockSummaryView').classList.add('hidden');
             document.getElementById('recordsView').classList.add('hidden');
             document.getElementById('loginForm').reset();
+            state.autoDownloadTriggered = false;
             document.getElementById('authView').classList.remove('hidden');
         }
 
@@ -2769,6 +2815,11 @@
                 if (fDate && item.date !== fDate) return false;
                 return true;
             });
+
+            const visibleCountBadge = document.getElementById('availableStockVisibleCount');
+            if (visibleCountBadge) {
+                visibleCountBadge.innerText = `${availableItems.length} ${availableItems.length === 1 ? 'Entry' : 'Entries'}`;
+            }
 
             if (availableItems.length === 0) {
                 emptyBox.classList.remove('hidden');
@@ -3212,6 +3263,11 @@
 
                 return true;
             });
+
+            const visibleCountBadge = document.getElementById('soldStockVisibleCount');
+            if (visibleCountBadge) {
+                visibleCountBadge.innerText = `${soldItems.length} ${soldItems.length === 1 ? 'Entry' : 'Entries'}`;
+            }
 
             if (soldItems.length === 0) {
                 emptyBox.classList.remove('hidden');
@@ -3908,11 +3964,21 @@
             }
         }
 
-        function exportReportToExcel() {
+        function downloadDataExport() {
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            const counterKey = `inventoryDataDownloadCounter_${dateStamp}`;
+            const nextNumber = (parseInt(localStorage.getItem(counterKey) || '0', 10) || 0) + 1;
+            const fileName = `Inventory_Report_all_${dateStamp}_${String(nextNumber).padStart(2, '0')}.xls`;
+            const exported = exportReportToExcel(fileName);
+            if (exported) localStorage.setItem(counterKey, String(nextNumber));
+            return exported;
+        }
+
+        function exportReportToExcel(customFileName = null) {
             const rows = getFilteredReportItems();
             if (rows.length === 0) {
                 showNotification('Export Failed', 'No records found for the selected timeframe to export.', 'error');
-                return;
+                return false;
             }
 
             const timeframe = document.getElementById('reportTimeframe').value.toUpperCase();
@@ -4008,12 +4074,13 @@
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;
-            link.download = `Inventory_Report_${document.getElementById('reportTimeframe').value}_${new Date().toISOString().slice(0,10)}.xls`;
+            link.download = customFileName || `Inventory_Report_${document.getElementById('reportTimeframe').value}_${new Date().toISOString().slice(0,10)}.xls`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
             showNotification('Success', 'Report successfully exported to Excel (.xls)!', 'success');
+            return true;
         }
 
         function exportReportToPDF() {
