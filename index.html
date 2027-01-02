@@ -29,9 +29,10 @@
     
     <!-- Firebase SDKs -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
-        import { getFirestore, collection, getDocs, setDoc, doc, onSnapshot, getDoc } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js";
-        
+        // Import the Firebase functions used by this inventory application.
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+        import { getFirestore, collection, getDocs, setDoc, doc, onSnapshot, getDoc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
         window.firebaseAppInit = { initializeApp, getFirestore, collection, getDocs, setDoc, doc, onSnapshot, getDoc };
     </script>
 
@@ -593,6 +594,14 @@
                             <i class="fa-solid fa-arrow-right transition transform group-hover:translate-x-1"></i>
                         </div>
                     </div>
+                </div>
+
+                <!-- New full inventory-report import action; existing module cards remain unchanged. -->
+                <div class="flex justify-center pt-1">
+                    <button type="button" onclick="openReportImportModal()" class="px-5 py-3 bg-violet-600 hover:bg-violet-500 text-white rounded-xl text-sm font-semibold shadow-lg shadow-violet-600/20 transition flex items-center gap-2">
+                        <i class="fa-solid fa-file-import"></i>
+                        <span>Import Data from Report</span>
+                    </button>
                 </div>
             </main>
 
@@ -1306,6 +1315,44 @@
         </div>
     </div>
 
+    <!-- Import complete inventory report (Available + Sold) -->
+    <div id="reportImportModal" class="hidden fixed inset-0 z-[65] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="theme-card bg-slate-800 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-5xl p-6 space-y-5 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-4">
+                <div>
+                    <h3 class="theme-text-main text-lg font-bold text-white"><i class="fa-solid fa-file-import text-violet-400 mr-2"></i>Import Data from Report</h3>
+                    <p class="text-[11px] text-slate-400 mt-1">Import both Available and Sold vehicles using the Stock Status column and existing report details.</p>
+                </div>
+                <button type="button" onclick="closeReportImportModal()" class="text-slate-400 hover:text-white" title="Close"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="space-y-2">
+                <label for="reportImportFile" class="block text-xs font-semibold text-slate-300">Inventory report (.xls, .xlsx)</label>
+                <input type="file" id="reportImportFile" accept=".xls,.xlsx" onchange="handleReportFileSelection(event)" class="theme-input block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-violet-600 file:text-white hover:file:bg-violet-500 bg-slate-900 border border-slate-700 rounded-xl">
+                <p class="text-[10px] text-slate-500">Maps Stock Status, Entry Date, Model, Colour, Engine Number, Frame Number and Other Remarks. Sold rows also map Sold To, Selling Price, Mode of Payment, Sold Date, Customer Name, Phone Number and Customer Area.</p>
+            </div>
+            <div id="reportImportMessage" class="hidden rounded-xl border px-4 py-3 text-xs"></div>
+            <div id="reportImportPreviewWrap" class="hidden space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="text-sm font-bold text-white">Import Preview</h4>
+                    <div id="reportImportSummary" class="text-[11px] text-slate-300"></div>
+                </div>
+                <div class="overflow-x-auto border border-slate-700 rounded-xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-900 text-slate-400 uppercase text-[10px]"><tr>
+                            <th class="p-3">#</th><th class="p-3">Stock Status</th><th class="p-3">Model</th><th class="p-3">Engine No.</th><th class="p-3">Frame No.</th><th class="p-3">Entry Date</th><th class="p-3">Validation</th>
+                        </tr></thead>
+                        <tbody id="reportImportPreviewBody" class="divide-y divide-slate-700/60"></tbody>
+                    </table>
+                </div>
+                <p class="text-[10px] text-slate-500">Duplicate engine/frame numbers and incomplete or unrecognized rows will be skipped. Existing inventory records are not overwritten.</p>
+            </div>
+            <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 border-t border-slate-700 pt-4">
+                <button type="button" onclick="closeReportImportModal()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs font-semibold transition">Cancel</button>
+                <button type="button" id="confirmReportImportBtn" onclick="confirmReportImport()" disabled class="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold shadow-lg transition"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Import Report Data</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Add New Entry Modal -->
     <div id="addEntryModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
         <div class="theme-card bg-slate-800 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-xl p-6 space-y-6 modal-transition max-h-[90vh] overflow-y-auto">
@@ -1670,12 +1717,12 @@
     <script>
         // Firebase Configuration
         const firebaseConfig = {
-            apiKey: "AIzaSyDfCrGef8trQgJgpuzhc27zowj_ZwEugzU",
-            authDomain: "viswasai-inventory.firebaseapp.com",
-            projectId: "viswasai-inventory",
-            storageBucket: "viswasai-inventory.firebasestorage.app",
-            messagingSenderId: "460877157017",
-            appId: "1:460877157017:web:0dd52e28b8e63f77d2de08"
+            apiKey: "AIzaSyB6XxqqwWqLGqCDXqSFoMtF-yBjEFbbOsU",
+            authDomain: "viswasai-gudur.firebaseapp.com",
+            projectId: "viswasai-gudur",
+            storageBucket: "viswasai-gudur.firebasestorage.app",
+            messagingSenderId: "57565263542",
+            appId: "1:57565263542:web:7144327fa99d46cbf9d817"
         };
 
         let db = null;
@@ -2084,6 +2131,294 @@
                 `${readyRows.length} vehicles imported successfully with their Date of Entry from Excel. ${skippedCount} duplicate or incomplete rows skipped.`,
                 'success'
             );
+        }
+
+        // ================= FULL INVENTORY REPORT IMPORT =================
+        // This importer is separate from the existing Available-only Excel importer.
+        let pendingReportImportRows = [];
+        let pendingReportImportFileName = '';
+
+        function openReportImportModal() {
+            if (!isFirebaseInitialized || !db) {
+                showNotification('Cloud Not Ready', 'Please wait until the Firebase connection is ready, then try importing the report again.', 'error');
+                return;
+            }
+            pendingReportImportRows = [];
+            pendingReportImportFileName = '';
+            document.getElementById('reportImportFile').value = '';
+            document.getElementById('reportImportMessage').classList.add('hidden');
+            document.getElementById('reportImportPreviewWrap').classList.add('hidden');
+            document.getElementById('reportImportPreviewBody').innerHTML = '';
+            document.getElementById('confirmReportImportBtn').disabled = true;
+            document.getElementById('confirmReportImportBtn').innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1"></i> Import Report Data';
+            document.getElementById('reportImportModal').classList.remove('hidden');
+            applyTheme(state.theme);
+        }
+
+        function closeReportImportModal() {
+            document.getElementById('reportImportModal').classList.add('hidden');
+            pendingReportImportRows = [];
+            pendingReportImportFileName = '';
+        }
+
+        function findReportColumn(headers, aliases) {
+            const normalized = aliases.map(normalizeExcelHeader);
+            return headers.findIndex(header => normalized.includes(normalizeExcelHeader(header)));
+        }
+
+        function reportCell(row, index) {
+            return index < 0 || row[index] === undefined || row[index] === null ? '' : String(row[index]).trim();
+        }
+
+        function normalizeImportedStockStatus(value) {
+            const status = String(value || '').trim().toLowerCase();
+            if (['available', 'availability', 'in stock'].includes(status)) return 'Available';
+            if (['sold', 'sale'].includes(status)) return 'Sold';
+            return '';
+        }
+
+        async function handleReportFileSelection(event) {
+            const file = event.target.files && event.target.files[0];
+            pendingReportImportRows = [];
+            pendingReportImportFileName = '';
+            document.getElementById('confirmReportImportBtn').disabled = true;
+            document.getElementById('reportImportPreviewWrap').classList.add('hidden');
+            if (!file) return;
+            if (!window.XLSX) {
+                showReportImportMessage('The Excel reader could not be loaded. Check your internet connection and refresh the app.', true);
+                return;
+            }
+            try {
+                const workbook = window.XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+                const sheetName = workbook.SheetNames[0];
+                if (!sheetName) throw new Error('The workbook does not contain a worksheet.');
+                const matrix = window.XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '', raw: false });
+                if (!matrix.length) throw new Error('The selected worksheet is empty.');
+
+                // Reports can have a title/blank rows above the actual column headings.
+                // Find the heading row containing Stock Status and the greatest number of known inventory headings.
+                const headerAliases = {
+                    status: ['stockstatus', 'status'], date: ['entrydate', 'dateofentry'],
+                    model: ['model', 'modelname', 'vehmodel'], colour: ['colour', 'color', 'colourcode', 'colorcode'],
+                    engine: ['enginenumber', 'engineno', 'engine'],
+                    frame: ['framenumber', 'frameno', 'chassisnumber', 'chassisno', 'chasisno', 'chasisnumber', 'vin']
+                };
+                let headerIndex = -1, bestHeaderScore = -1;
+                for (let r = 0; r < Math.min(matrix.length, 60); r++) {
+                    const candidate = matrix[r].map(cell => String(cell || '').trim());
+                    if (findReportColumn(candidate, headerAliases.status) < 0) continue;
+                    const score = Object.values(headerAliases).filter(aliases => findReportColumn(candidate, aliases) >= 0).length;
+                    if (score > bestHeaderScore) { bestHeaderScore = score; headerIndex = r; }
+                }
+                if (headerIndex < 0) throw new Error('Could not locate a heading row containing “Stock Status”. Check that the report includes this column heading.');
+                const headers = matrix[headerIndex].map(cell => String(cell || '').trim());
+                const columns = {
+                    status: findReportColumn(headers, ['stockstatus', 'status']),
+                    date: findReportColumn(headers, ['entrydate', 'dateofentry', 'date']),
+                    model: findReportColumn(headers, ['model', 'modelname', 'vehmodel']),
+                    colour: findReportColumn(headers, ['colour', 'color', 'colourcode', 'colorcode']),
+                    engine: findReportColumn(headers, ['enginenumber', 'engineno', 'engine']),
+                    frame: findReportColumn(headers, ['framenumber', 'frameno', 'chassisnumber', 'chassisno', 'chasisno', 'chasisnumber', 'vin']),
+                    remarks: findReportColumn(headers, ['otherremarksoptional', 'otherremarks', 'remarks', 'remark']),
+                    soldDate: findReportColumn(headers, ['solddate', 'dateofsold', 'salesdate']),
+                    soldTo: findReportColumn(headers, ['soldto', 'buyer', 'customertype']),
+                    customerName: findReportColumn(headers, ['customername', 'buyername']),
+                    customerPhone: findReportColumn(headers, ['phonenumber', 'customerphone', 'phone']),
+                    customerArea: findReportColumn(headers, ['customerarea', 'area']),
+                    sellingPrice: findReportColumn(headers, ['sellingprice', 'saleprice', 'price']),
+                    paymentMode: findReportColumn(headers, ['modeofpayment', 'paymentmode']),
+                    financeProvider: findReportColumn(headers, ['financeproviderreferenceid', 'financeprovider', 'referenceid']),
+                    adPointRegion: findReportColumn(headers, ['adpointregion', 'adpoint', 'region'])
+                };
+                // Stock Status is the only mandatory heading because it determines
+                // which inventory list receives the record. All detail columns are optional.
+                if (columns.status < 0) throw new Error('Required column not found: Stock Status.');
+
+                const rows = [];
+                for (let i = headerIndex + 1; i < matrix.length; i++) {
+                    const raw = matrix[i];
+                    if (!raw.some(cell => String(cell || '').trim() !== '')) continue;
+                    const status = normalizeImportedStockStatus(reportCell(raw, columns.status));
+                    const soldToRaw = reportCell(raw, columns.soldTo);
+                    let soldTo = soldToRaw;
+                    let adPointRegion = reportCell(raw, columns.adPointRegion);
+                    const adPointMatch = soldToRaw.match(/^(?:partner|ad\s*point)(?:\s*\(([^)]+)\))?$/i);
+                    if (adPointMatch) {
+                        soldTo = 'AD Point';
+                        if (!adPointRegion && adPointMatch[1]) adPointRegion = adPointMatch[1].trim();
+                    }
+                    const priceText = reportCell(raw, columns.sellingPrice).replace(/[₹,\s]/g, '');
+                    const parsedPrice = priceText === '' ? '' : Number(priceText);
+                    rows.push({
+                        sourceRow: i + 1, status,
+                        date: (columns.date >= 0 ? parseExcelDateForInventory(raw[columns.date]) : '') || 'N/A',
+                        model: reportCell(raw, columns.model) || 'N/A',
+                        colour: reportCell(raw, columns.colour) || 'N/A',
+                        engine: reportCell(raw, columns.engine) || '',
+                        frame: reportCell(raw, columns.frame) || '',
+                        remarks: reportCell(raw, columns.remarks) || '',
+                        soldDate: columns.soldDate >= 0 ? (parseExcelDateForInventory(raw[columns.soldDate]) || null) : null,
+                        soldTo, adPointRegion,
+                        customerName: reportCell(raw, columns.customerName),
+                        customerPhone: reportCell(raw, columns.customerPhone).replace(/^\+91\s*/, ''),
+                        customerArea: reportCell(raw, columns.customerArea),
+                        sellingPrice: priceText === '' ? '' : (Number.isFinite(parsedPrice) ? parsedPrice : NaN),
+                        paymentMode: reportCell(raw, columns.paymentMode),
+                        financeProvider: reportCell(raw, columns.financeProvider)
+                    });
+                }
+                if (!rows.length) throw new Error('No vehicle rows were found below the column headings.');
+                pendingReportImportRows = rows;
+                pendingReportImportFileName = file.name;
+                renderReportImportPreview();
+                showReportImportMessage(`${file.name} loaded successfully. Review the Available and Sold records before importing.`);
+            } catch (error) {
+                console.error('Report import read error:', error);
+                showReportImportMessage(error.message || 'Unable to read this workbook. Please check the file and column headings.', true);
+            }
+        }
+
+        function validateReportImportRows(rows) {
+            const seenEngines = new Set();
+            const seenFrames = new Set();
+            const cleanKey = value => {
+                const key = String(value || '').trim().toUpperCase();
+                return (!key || key === 'N/A' || key === 'NA' || key === 'NULL' || key === '-') ? '' : key;
+            };
+
+            // Existing inventory is read-only during validation; no matching record is overwritten.
+            (state.inventory || []).forEach(item => {
+                const engine = cleanKey(item.engine);
+                const frame = cleanKey(item.frame);
+                if (engine) seenEngines.add(engine);
+                if (frame) seenFrames.add(frame);
+            });
+
+            return rows.map(row => {
+                const engine = cleanKey(row.engine);
+                const frame = cleanKey(row.frame);
+                let reason = '';
+
+                if (!row.status) {
+                    reason = 'Unrecognized Stock Status (row skipped)';
+                } else if (
+                    (engine && (seenEngines.has(engine) || seenFrames.has(engine))) ||
+                    (frame && (seenFrames.has(frame) || seenEngines.has(frame)))
+                ) {
+                    reason = 'Duplicate engine/frame number';
+                }
+
+                // Add only real identifiers, so blank/null identifiers never collide.
+                if (!reason) {
+                    if (engine) seenEngines.add(engine);
+                    if (frame) seenFrames.add(frame);
+                }
+
+                return {
+                    ...row,
+                    engine: engine || '',
+                    frame: frame || '',
+                    model: row.model || 'N/A',
+                    colour: row.colour || 'N/A',
+                    date: row.date || 'N/A',
+                    valid: !reason,
+                    reason
+                };
+            });
+        }
+
+        function renderReportImportPreview() {
+            const validated = validateReportImportRows(pendingReportImportRows);
+            const ready = validated.filter(row => row.valid);
+            const available = ready.filter(row => row.status === 'Available').length;
+            const sold = ready.filter(row => row.status === 'Sold').length;
+            const body = document.getElementById('reportImportPreviewBody');
+            body.innerHTML = '';
+            validated.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = 'text-slate-300';
+                [String(row.sourceRow), row.status || 'Invalid Status', row.model || '—', row.engine || '—', row.frame || '—', row.date || 'Invalid / Missing Date', row.valid ? 'Ready' : row.reason].forEach((value, index) => {
+                    const td = document.createElement('td');
+                    td.className = 'p-3 whitespace-nowrap';
+                    td.textContent = value;
+                    if (index === 1) td.className += row.status === 'Sold' ? ' text-orange-400' : ' text-emerald-400';
+                    if (index === 6) td.className += row.valid ? ' text-emerald-400' : ' text-amber-400';
+                    tr.appendChild(td);
+                });
+                body.appendChild(tr);
+            });
+            document.getElementById('reportImportSummary').textContent = `${validated.length} rows · ${available} Available · ${sold} Sold · ${validated.length - ready.length} skipped (duplicates / unrecognized status)`;
+            document.getElementById('reportImportPreviewWrap').classList.remove('hidden');
+            const button = document.getElementById('confirmReportImportBtn');
+            button.disabled = ready.length === 0;
+            button.innerHTML = `<i class="fa-solid fa-cloud-arrow-up mr-1"></i> Import ${ready.length} Record${ready.length === 1 ? '' : 's'}`;
+        }
+
+        function showReportImportMessage(message, isError = false) {
+            const box = document.getElementById('reportImportMessage');
+            box.textContent = message;
+            box.className = `rounded-xl border px-4 py-3 text-xs ${isError ? 'border-rose-500/40 bg-rose-500/10 text-rose-300' : 'border-violet-500/30 bg-violet-500/10 text-violet-200'}`;
+            box.classList.remove('hidden');
+        }
+
+        async function confirmReportImport() {
+            if (!isFirebaseInitialized || !db) { showReportImportMessage('Firebase is not connected. No records have been imported.', true); return; }
+            const validated = validateReportImportRows(pendingReportImportRows);
+            const readyRows = validated.filter(row => row.valid);
+            if (!readyRows.length) { showReportImportMessage('No new valid records are ready to import.', true); return; }
+            const originalInventory = state.inventory.slice();
+            const originalModels = state.modelsList.slice();
+            const originalColours = state.coloursList.slice();
+            const timestamp = Date.now();
+            readyRows.forEach((row, index) => {
+                const item = {
+                    id: `REPORT-${timestamp}-${index + 1}-${row.frame}`,
+                    name: '', model: row.model, engine: row.engine, frame: row.frame,
+                    date: row.date, colour: row.colour,
+                    remarks: row.remarks || `Imported from ${pendingReportImportFileName}`,
+                    isSold: row.status === 'Sold', soldData: null, timestamp
+                };
+                if (item.isSold) {
+                    item.soldData = {
+                        soldTo: row.soldTo || 'Other',
+                        adPointRegion: row.adPointRegion || '',
+                        customerName: row.customerName || '',
+                        customerPhone: row.customerPhone || '',
+                        customerArea: row.customerArea || '',
+                        sellingPrice: row.sellingPrice === '' || !Number.isFinite(row.sellingPrice) ? null : row.sellingPrice,
+                        paymentMode: row.paymentMode || 'N/A',
+                        financeProvider: row.financeProvider || 'N/A',
+                        soldDate: row.soldDate || row.date,
+                        soldTimestamp: timestamp
+                    };
+                }
+                state.inventory.push(item);
+                if (!state.modelsList.includes(row.model)) state.modelsList.push(row.model);
+                if (!state.coloursList.includes(row.colour)) state.coloursList.push(row.colour);
+            });
+            const button = document.getElementById('confirmReportImportBtn');
+            button.disabled = true;
+            button.textContent = 'Saving to Firebase...';
+            const saved = await saveData();
+            if (!saved) {
+                state.inventory = originalInventory;
+                state.modelsList = originalModels;
+                state.coloursList = originalColours;
+                populateDropdowns();
+                button.disabled = false;
+                renderReportImportPreview();
+                showReportImportMessage('The cloud save failed. No imported changes were kept in this session. Please check Firebase and try again.', true);
+                return;
+            }
+            populateDropdowns();
+            updateDashboardBadges();
+            renderAvailableStock();
+            renderSoldStock();
+            generateReport();
+            closeReportImportModal();
+            const availableCount = readyRows.filter(row => row.status === 'Available').length;
+            const soldCount = readyRows.filter(row => row.status === 'Sold').length;
+            showNotification('Report Import Complete', `${availableCount} Available and ${soldCount} Sold records imported successfully. ${validated.length - readyRows.length} duplicate or invalid rows skipped.`, 'success');
         }
 
         // Initialize Firebase and load cloud data on startup
